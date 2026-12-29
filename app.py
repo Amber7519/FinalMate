@@ -26,13 +26,13 @@ from finalmate.agent import (
     grade_answer,
     is_rop_topic,
 )
-from finalmate.config import LLMConfig, SAMPLE_DATA_DIR
+from finalmate.config import LLMConfig
 from finalmate.dedupe import seen_record
 from finalmate.llm import LLMClient, LLMError
 from finalmate.materials import (
     demo_default_for_source, detect_language, example_refs, load_rop_reference, material_health, resolve_language,
 )
-from finalmate.pdf_utils import PDFDocument, PDFError, load_pdf_bytes, load_pdf_path, render_page_png
+from finalmate.pdf_utils import PDFDocument, PDFError, load_pdf_bytes, render_page_png
 from finalmate.state_machine import (
     ACTION_FINISH,
     ACTION_LABELS,
@@ -50,12 +50,6 @@ from finalmate.state_machine import (
     start_question,
 )
 
-
-SAMPLE_FILES = {
-    "slides": ("rop_slides.pdf", "示例课件（Lecture 6）"),
-    "homework": ("rop_homework.pdf", "示例作业（Homework 2）"),
-    "solutions": ("rop_homework_solutions.pdf", "Homework 2 参考答案"),
-}
 
 DOC_CHOICES = {"slides": "课件", "homework": "作业", "solutions": "答案"}
 PAGE_KEYS = {"slides": "slide_pages", "homework": "homework_pages", "solutions": "solution_pages"}
@@ -232,17 +226,6 @@ def select_topic(topic: dict, summary: str) -> None:
     for key in ("question_followup_practice", "question_followup_micro", "followup_input"):
         state.pop(key, None)
     clear_preview_widgets()
-
-
-def load_sample_docs() -> dict[str, PDFDocument]:
-    docs: dict[str, PDFDocument] = {}
-    for key, (filename, _display) in SAMPLE_FILES.items():
-        path = SAMPLE_DATA_DIR / filename
-        if path.exists():
-            docs[key] = load_pdf_path(path, key, name=path.name)
-        elif key != "solutions":
-            raise PDFError(f"示例资料缺失：{path}")
-    return docs
 
 
 def current_entries() -> list[corpus.BatchDocument]:
@@ -647,27 +630,6 @@ def _remove_entry(entry: corpus.BatchDocument) -> None:
     elif merged and not st.session_state.get("fm_suppress_autoselect"):
         select_topic(merged[0], summary)
     st.rerun()
-
-
-def _read_sample(client: LLMClient) -> None:
-    sample_docs = load_sample_docs()
-    entries = [
-        corpus.make_document(
-            sample_docs[key],
-            doc_id=f"sample_{key}",
-            role=key,
-            is_sample=True,
-            role_confidence="high",
-            role_source="builtin_sample",
-        )
-        for key in ("slides", "homework", "solutions")
-        if key in sample_docs
-    ]
-    _set_corpus(entries, is_sample=True)
-    if client.ready:
-        _extract_batch(client, entries)
-    else:
-        st.rerun()
 
 
 def _convert_ppt_cached(data: bytes, name: str, cache: dict) -> bytes:
@@ -1150,17 +1112,6 @@ def render_tools(client: LLMClient, config: LLMConfig):
                 _read_uploads(client, files)
                 if current_entries() and not entries:
                     st.rerun()
-    if not current_entries():
-        with workbench.panel("example", "示例课程"):
-            with st.container(key="fmSampleRow", horizontal=True, vertical_alignment="center"):
-                st.html('<div class="fm-sample"><div class="fm-spine"><i></i><i></i><i></i></div>'
-                        '<div><strong>库存管理 · 再订货点</strong><small>课程讲义、作业与参考答案</small></div></div>')
-                if st.button("一键加载示例", key="sample_launch", icon=":material/arrow_forward:",
-                             icon_position="right"):
-                    try:
-                        _read_sample(client)
-                    except Exception as exc:
-                        st.error(str(exc))
     if current_entries():
         with workbench.panel("files", "课程文件", count=len(current_entries())):
             _file_tools(client, config, named)
