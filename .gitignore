@@ -1,0 +1,33 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# streamlit
+.streamlit/secrets.toml
+
+# tooling / os
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# local outputs
+*.log
+
+# Optional local learning history
+.finalmate/
+
+# sample data (not included in repo)
+sample_data/
